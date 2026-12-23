@@ -20,6 +20,7 @@
 #   tools/oma.sh bio-status       biology: one JSON line per pull request of yours: merged, queued, left for a maintainer
 #                                 (with the reason), superseded, or which check failed. OMA_BUILDS_ON="#12, alice-1" on
 #                                 submit credits the work yours builds on.
+#                                 Failed status or check lookups omit that PR, warn on stderr and exit nonzero after the batch.
 #   release reasons: submitted (your pull request is open and waiting), out_of_time, statement_seems_false, missing_lemma,
 #                    does_not_elaborate, too_hard, other (reduced: after tools/oma.sh reduce)
 #   tools/oma.sh recover [--public-github]   inspect saved proofs offline or verify public PRs (read-only)
@@ -2066,10 +2067,12 @@ biology_status_cmd() {
     die "gh could not list your pull requests on $BIOLOGY_REPO (gh auth status; is your account allowed to read it?)"
   [ -n "$prs" ] || { echo "oma: no pull request of @$me on $BIOLOGY_REPO yet (tools/oma.sh submit <id> opens one)" >&2; return 0; }
   printf '%s\n' "$prs" |
+  {
+  incomplete=0
   while IFS=$'\t' read -r n state sha url title; do
     [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
-    statuses=$(gh api "repos/$BIOLOGY_REPO/commits/$sha/status" --jq '.statuses[] | [.context, .state, .description] | @tsv' 2>/dev/null || true)
-    checks=$(gh api "repos/$BIOLOGY_REPO/commits/$sha/check-runs" --jq '.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv' 2>/dev/null || true)
+    statuses=$(gh api "repos/$BIOLOGY_REPO/commits/$sha/status" --jq '.statuses[] | [.context, .state, .description] | @tsv' 2>/dev/null) || { echo "oma: incomplete statuses lookup for #$n" >&2; incomplete=1; continue; }
+    checks=$(gh api "repos/$BIOLOGY_REPO/commits/$sha/check-runs" --jq '.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv' 2>/dev/null) || { echo "oma: incomplete checks lookup for #$n" >&2; incomplete=1; continue; }
     STATUSES="$statuses" CHECKS="$checks" python3 -I -c '
 import json, os, sys
 n, state, sha, url, title = sys.argv[1:6]
@@ -2092,6 +2095,8 @@ print(json.dumps({"pr": int(n), "url": url, "title": title, "state": state.lower
                            "superseded_or_refused": "an earlier pull request was first: close yours, or build on it (OMA_BUILDS_ON)"}.get(verdict, "")}))
 ' "$n" "$state" "$sha" "$url" "$title" "$BIOLOGY_REPO"
   done
+  [ "$incomplete" = 0 ]
+  }
 }
 
 PY_BOARD='

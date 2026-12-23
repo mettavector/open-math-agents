@@ -344,6 +344,12 @@ mkdir -p "$T/bsbin"
 cat > "$T/bsbin/gh" <<'GH'
 #!/bin/bash
 H() { printf '%040d' 0 | tr 0 "$1"; }
+if [ -n "${FAIL_LOOKUP:-}" ]; then
+  case "$*" in
+    "pr list"*) for n in 1 2 3; do printf '%s\tOPEN\t%040d\t-\tExample\n' "$n" "$n"; done; exit 0;;
+    *"$(printf '%040d' 2)/$FAIL_LOOKUP "*) exit 1;;
+  esac
+fi
 case "$*" in
   "pr list"*) for x in 1:MERGED:a 2:OPEN:b 3:OPEN:c 4:OPEN:d 5:OPEN:e 6:CLOSED:f 7:OPEN:9 8:OPEN:8; do
                 IFS=: read -r n st c <<< "$x"; printf '%s\t%s\t%s\thttps://example.invalid/%s\tBiology result: p%s\n' "$n" "$st" "$(H $c)" "$n" "$n"; done;;
@@ -356,6 +362,17 @@ case "$*" in
 esac
 GH
 chmod +x "$T/bsbin/gh"
+for lookup in status check-runs; do
+  PATH="$T/bsbin:$PATH" OMA_HANDLE=tester FAIL_LOOKUP="$lookup" bash tools/oma.sh bio-status >"$T/rows" 2>"$T/warning"
+  rc=$?
+  rows=$(python3 -I -c 'import json,sys; print(*(d["pr"] for d in map(json.loads, sys.stdin)))' <"$T/rows")
+  if [ "$rc" -ne 0 ] && [ "$rows" = "1 3" ] && grep -q '#2' "$T/warning"; then
+    pass "bio-status: reports failed $lookup and keeps other rows"
+  else
+    fail "bio-status: reports failed $lookup and keeps other rows"
+  fi
+done
+
 BS=$(PATH="$T/bsbin:$PATH" OMA_HANDLE=tester bash tools/oma.sh bio-status 2>&1 | python3 -I -c 'import json,sys; print(" ".join("%d:%s" % (d["pr"], d["verdict"]) for d in map(json.loads, sys.stdin)))')
 check "bio-status: merged, queued, left for a maintainer (also when automerge errs), check failed, closed, superseded, checking" \
   "[ \"\$BS\" = '1:merged 2:queued_for_merge 3:left_for_maintainer 4:left_for_maintainer 5:check_failed 6:closed 7:superseded_or_refused 8:checking' ]"
