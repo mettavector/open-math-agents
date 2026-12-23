@@ -2081,9 +2081,9 @@ w, a = st.get("biology/writer", {}), st.get("biology/automerge", {})
 if state == "MERGED" or w.get("state") == "success": verdict = "merged"
 elif w.get("state") == "failure": verdict = "superseded_or_refused"
 elif failed: verdict = "check_failed"
+elif state == "CLOSED": verdict = "closed"
 elif a.get("state") == "success": verdict = "queued_for_merge"
 elif a.get("state") in ("pending", "error"): verdict = "left_for_maintainer"  # error: automerge could not decide; a maintainer looks
-elif state == "CLOSED": verdict = "closed"
 else: verdict = "checking"
 print(json.dumps({"pr": int(n), "url": url, "title": title, "state": state.lower(), "head": sha, "verdict": verdict,
                   "failed_checks": failed, "automerge": a or None, "writer": w or None,
