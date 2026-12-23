@@ -1191,8 +1191,9 @@ check "busy: the main fetched for a check serves a send too" '[ $RC -eq 0 ] && [
 rm -f .oma/lint.lefttosolve2.open-math-agents
 busy_file bk; OUT="$(BUSY_OP=fetch BUSY_N=0 PR_NUMBER=173 tools/oma.sh send 2>&1)"
 # lint_base alone (a check with the real checker is not run here): a main a send just fetched is used, with no read
-OUT="$(BUSY_N=99 BUSY_OP=fetch bash -c 'STATE=.oma; UPSTREAM_REPO=lefttosolve2/open-math-agents; unset OMA_CHECK OMA_LINT_BASE
-  eval "$(sed -n "/^saved_main() {/,/^}/p; /^main_saved() /p; /^lint_base() {/,/^}/p" tools/oma.sh)"; rm -f .oma/lint-main.at; lint_base; [ ! -e .oma/lint-main.at ] && echo no read' 2>&1)"
+SAVED_MAIN_FNS=$(sed -n '/^saved_main() {/,/^}/p; /^main_saved() /p; /^lint_base() {/,/^}/p' tools/oma.sh)
+OUT="$(SAVED_MAIN_FNS="$SAVED_MAIN_FNS" BUSY_N=99 BUSY_OP=fetch bash -c 'STATE=.oma; UPSTREAM_REPO=lefttosolve2/open-math-agents; unset OMA_CHECK OMA_LINT_BASE
+  eval "$SAVED_MAIN_FNS"; rm -f .oma/lint-main.at; lint_base; [ ! -e .oma/lint-main.at ] && echo no read' 2>&1)"
 check "busy: a check uses the main a send fetched within the hour" '[ "$OUT" = "$(cut -d" " -f2 $STAMP)"$'"'\\n'"'"no read" ]'
 busy_file bc
 FRESH="$(cat $STAMP)"
