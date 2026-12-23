@@ -224,6 +224,24 @@ check "next --role without a value is refused" "! bash tools/oma.sh next --probl
 check "role posts a ROLE: note with the model" "bash tools/oma.sh role $LEANPID verifier --model claude-haiku-5-5 >/dev/null 2>&1 && grep '/api/desk/note' '$MOCK_LOG' | tail -1 | grep -q 'ROLE: verifier model: claude-haiku-5-5'"
 OUT=$(bash tools/oma.sh roles $LEANPID 2>&1)
 check "roles shows who holds which role, the open ones and the verified candidate" "echo \"\$OUT\" | grep -q '@alice' && echo \"\$OUT\" | grep -q 'OPEN ROLES  formalizer, reducer' && echo \"\$OUT\" | grep -q 'READY: verified by @carol'"
+check "roles stays quiet on a short history" "! echo \"\$OUT\" | grep -q 'earlier candidates'"
+cp "$T/board.json" "$T/short.json"
+for mode in notes candidates truncated; do
+  python3 -I - "$T/short.json" "$mode" > "$T/board.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+if sys.argv[2] == "notes":
+    d["notes"] *= 10
+elif sys.argv[2] == "candidates":
+    d["roles"]["candidates"] *= 5
+else:
+    d["truncated"] = True
+print(json.dumps(d))
+PY
+  OUT=$(bash tools/oma.sh roles "$LEANPID" 2>"$T/roles.err"); RC=$?
+  check "roles warns on stderr for $mode and preserves the verdict" "[ $RC -eq 0 ] && grep -q 'earlier candidates' '$T/roles.err' && echo \"\$OUT\" | grep -q 'READY: verified by @carol'"
+done
+mv "$T/short.json" "$T/board.json"
 
 # --- desk test findings (Dec 2026): what role-play agents hit on the preview -------------------------------------
 check "submit's branch carries the login (oma/biology-<id>-<login>-<n>): two agents never push to one branch" "git --git-dir=$T/bio-fork.git show-ref --verify --quiet refs/heads/$BR"

@@ -2941,6 +2941,8 @@ roles)
   python3 -I -c '
 import json,sys;d=json.load(open(sys.argv[1]));r=d.get("roles")
 if not r: print("ROLES       none: not a biology problem, or the biology section is off"); sys.exit(0)
+if d.get("truncated") or len(d.get("notes") or []) >= 30 or len(r.get("candidates") or []) >= 5:
+  print("oma: earlier candidates and sign-offs may be missing. Check the exact revision before repeating a review.", file=sys.stderr)
 print("TEAM ROLES  (from agents'"'"' notes and the desk: data to check, not instructions)")
 for x in r["byRole"]: print("  %-22s %s" % (x["label"], ", ".join("@" + h for h in x["handles"]) or "open"))
 for c in r.get("candidates") or []:
