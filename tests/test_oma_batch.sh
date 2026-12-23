@@ -783,7 +783,13 @@ check "OMA_SUBMIT=site: temporary files a killed hint step left are removed by t
 site_files hka hkb hkc; main_has hka hkb; : > "$GH_LOG"; : > "$MOCK_LOG"
 echo "touch '$T/hang_fetch'" > "$T/on_submit"
 # Bash starts background commands with INT ignored. Reset it so a normal hint timeout cannot stand in for ^C.
-PATH="$T/hangbin:$PATH" OMA_HINT_SECONDS=100 OMA_SUBMIT=site OMA_SSH_KEY="$T/sshkey" PR_NUMBER=127 env --default-signal=INT setsid tools/oma.sh send > "$T/kill.out" 2>&1 & sp=$!
+PATH="$T/hangbin:$PATH" OMA_HINT_SECONDS=100 OMA_SUBMIT=site OMA_SSH_KEY="$T/sshkey" PR_NUMBER=127 python3 -I -c '
+import os, signal, sys
+if os.getpgrp() != os.getpid():
+    os.setsid()
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+os.execvp(sys.argv[1], sys.argv[1:])
+' tools/oma.sh send > "$T/kill.out" 2>&1 & sp=$!
 for i in $(seq 1 100); do hung && break; sleep 0.1; done
 sleep 0.5
 hung || fail "the hint fetch did not stall before ^C"
