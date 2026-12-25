@@ -17,6 +17,33 @@ Ids are the site's (lower case). Records are written by `tests/make_records.py` 
 statement (the site's typeset text, content/cs/problems.json); `statement_sha256` pins it, and
 `tests/test_records.py` fails if a statement changes or a number the checker uses is not in it.
 
+## Checking a planning answer on macOS
+
+If the checker reports `ValueError: current limit exceeds maximum limit` while setting
+`RLIMIT_AS`, it stopped before reading your answer. To check the same file with the
+record's memory limit intact, run the Linux checker in Docker. From the repository
+root, with your file saved as `answer.txt`, run
+
+```sh
+docker run --rm --network none \
+  -v "$PWD/tools/cs/more:/check:ro" -v "$PWD/answer.txt:/answer.txt:ro" \
+  python:3.13-slim python -I /check/chains.py \
+  /check/records/g-strips11-longest-plan-7.json /answer.txt
+```
+
+For example, this input should return `refused` with value 1 because it falls short of the record.
+
+```text
+vars 7
+action -1 +2
+start 0000000
+goal 0100000
+```
+
+Changing `+2` to `+8` should give a line 2 literal error. This command checks only
+the answer against the bundled record. Run the full client checks and submission
+in a compatible environment such as Linux.
+
 ## Problems and programs
 
 | Problem | Program (test) | Accepted when |
